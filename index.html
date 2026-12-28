@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#121214" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
+  <title>Аптечка — учёт лекарств</title>
+  <style>
+    :root {
+      --bg: #121214;
+      --surface: #1b1b1f;
+      --surface-2: #242429;
+      --border: #313138;
+      --text: #f3f3f6;
+      --muted: #a1a1ad;
+      --accent: #ff8c1a;
+      --accent-soft: rgba(255, 140, 26, 0.14);
+      --danger: #ff4d4f;
+      --danger-bg: rgba(255, 77, 79, 0.16);
+      --warn: #ffb020;
+      --warn-bg: rgba(255, 176, 32, 0.14);
+      --ok: #2ecc71;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 96px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(18, 18, 20, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 10px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    h1 { margin: 0; font-size: 20px; }
+    .top-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 10px 6px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .tab.active {
+      color: var(--text);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .count-pill {
+      background: var(--surface-2);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+    .search-wrap { padding: 12px 16px 0; }
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px 16px 4px;
+    }
+    input, select, textarea, button { font: inherit; }
+    .control {
+      width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+    }
+    .control:focus { border-color: var(--accent); }
+    .list {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 12px;
+      overflow: hidden;
+    }
+    .card.expired {
+      border-color: rgba(255, 77, 79, 0.7);
+      border-left: 5px solid var(--danger);
+      background: linear-gradient(90deg, var(--danger-bg), var(--surface) 45%);
+    }
+    .card.soon { border-left-color: var(--warn); }
+    .thumb {
+      width: 84px;
+      height: 84px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+    .card-title-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-weight: 700; font-size: 16px; margin: 0; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-top: 6px;
+    }
+    .status-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .status-expired { background: var(--danger); color: #fff; }
+    .status-soon { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+    .status-ok { background: rgba(46, 204, 113, 0.14); color: var(--ok); }
+    .status-open { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(255, 140, 26, 0.45); }
+    .dates {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .note {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #d6d6de;
+      white-space: pre-wrap;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #121214; font-weight: 700; }
+    .btn.success { background: #2ecc71; border-color: #2ecc71; color: #121214; font-weight: 700; }
+    .btn.danger { border-color: rgba(255, 77, 79, 0.5); color: #ff8587; }
+    .fab {
+      position: fixed;
+      right: 20px;
+      bottom: 22px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: #121214;
+      font-size: 32px;
+      line-height: 1;
+      font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      z-index: 30;
+    }
+    dialog {
+      width: min(540px, calc(100% - 24px));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      color: var(--text);
+      padding: 18px;
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+    .form-grid { display: flex; flex-direction: column; gap: 12px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+    .box-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+    .hint { font-size: 12px; color: var(--accent); }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <img src="icon-192.png" alt="Аптечка" />
+        <h1>Аптечка</h1>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="exportBtn" type="button" title="Экспорт резервной копии">Экспорт</button>
+        <button class="icon-btn" id="importBtn" type="button" title="Импорт резервной копии">Импорт</button>
+        <input id="importFileInput" type="file" accept="application/json" style="display:none;" />
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-section="cabinet" type="button">
+        В аптечке <span class="count-pill" id="countCabinet">0</span>
+      </button>
+      <button class="tab" data-section="buy" type="button">
+        К покупке <span class="count-pill" id="countBuy">0</span>
+      </button>
+      <button class="tab" data-section="pets" type="button">
+        Животным <span class="count-pill" id="countPets">0</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-wrap">
+    <input class="control" id="searchInput" type="search" placeholder="Поиск по названию, назначению или примечанию..." />
+  </div>
+
+  <div class="filters">
+    <select class="control" id="purposeFilter">
+      <option value="all">Все назначения</option>
+    </select>
+    <select class="control" id="expiryFilter">
+      <option value="all">Любой срок годности</option>
+      <option value="expired">Просроченные</option>
+      <option value="soon">Истекает ≤ 30 дней</option>
+      <option value="valid">Годные</option>
+    </select>
+  </div>
+
+  <main class="list" id="list"></main>
+  <button class="fab" id="addBtn" type="button" title="Добавить лекарство">+</button>
+
+  <!-- Add / Edit Dialog -->
+  <dialog id="medDialog">
+    <form method="dialog" class="form-grid" id="medForm">
+      <h2 id="dialogTitle" style="margin:0;font-size:18px;">Добавить лекарство</h2>
+      <input type="hidden" id="editId" />
+
+      <label>
+        Название лекарства *
+        <input class="control" id="nameInput" required placeholder="Например, Ибупрофен" />
+      </label>
+
+      <label>
+        Раздел
+        <select class="control" id="sectionSelect">
+          <option value="cabinet">В аптечке</option>
+          <option value="buy">К покупке</option>
+          <option value="pets">Для животных</option>
+        </select>
+      </label>
+
+      <label>
+        Фото
+        <input class="control" id="photoInput" type="file" accept="image/*" />
+        <img id="photoPreview" alt="" style="display:none;width:96px;height:96px;object-fit:cover;border-radius:12px;margin-top:6px;" />
+      </label>
+
+      <div class="row-2">
+        <label>
+          Дата изготовления
+          <input class="control" id="mfgDateInput" type="date" />
+        </label>
+        <label>
+          Срок годности до <span id="expRequiredStar">*</span>
+          <input class="control" id="expDateInput" type="date" />
+        </label>
+      </div>
+
+      <div class="box-panel">
+        <label class="check-row">
+          <input type="checkbox" id="hasOpenedShelfCheckbox" />
+          <span>Ограниченный срок хранения после вскрытия</span>
+        </label>
+        <div id="openedFieldsWrap" style="display:none;flex-direction:column;gap:10px;">
+          <div class="row-2">
+            <label>
+              Дата вскрытия
+              <input class="control" id="openedDateInput" type="date" />
+            </label>
+            <div class="row-shelf">
+              <label>
+                Хранится после
+                <input class="control" id="openedShelfValueInput" type="number" min="1" step="1" placeholder="Напр. 30" />
+              </label>
+              <label>
+                Единица
+                <select class="control" id="openedShelfUnitInput">
+                  <option value="days">дней</option>
+                  <option value="months">месяцев</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="hint" id="openedCalcHint"></div>
+        </div>
+      </div>
+
+      <label>
+        Краткое назначение *
+        <select class="control" id="purposeSelect">
+          <option value="голова">голова</option>
+          <option value="живот">живот</option>
+          <option value="от болезни">от болезни</option>
+          <option value="горло / простуда">горло / простуда</option>
+          <option value="температура">температура</option>
+          <option value="аллергия">аллергия</option>
+          <option value="сердце / давление">сердце / давление</option>
+          <option value="нервы / сон">нервы / сон</option>
+          <option value="глаза / уши">глаза / уши</option>
+          <option value="кожа / раны">кожа / раны</option>
+          <option value="обезболивающее">обезболивающее</option>
+          <option value="витамины">витамины</option>
+          <option value="для питомцев">для питомцев</option>
+          <option value="__custom__">Свой вариант...</option>
+        </select>
+      </label>
+
+      <label id="customPurposeWrap" style="display:none;">
+        Своё назначение *
+        <input class="control" id="customPurposeInput" placeholder="Введите назначение" />
+      </label>
+
+      <label>
+        Примечание
+        <textarea class="control" id="noteInput" rows="3" placeholder="Дозировка, форма выпуска, кому подходит..."></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn" type="button" id="cancelBtn">Отмена</button>
+        <button class="btn primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Buy Confirmation Dialog -->
+  <dialog id="buyDialog">
+    <form method="dialog" class="form-grid" id="buyForm">
+      <h2 style="margin:0;font-size:18px;">Куплено — добавить в аптечку</h2>
+      <input type="hidden" id="buyItemId" />
+      <div id="buyItemName" style="font-weight:700;color:var(--accent);"></div>
+
+      <label>
+        Куда перенести
+        <select class="control" id="buyTargetSection">
+          <option value="cabinet">В аптечку</option>
+          <option value="pets">Для животных</option>
+        </select>
+      </label>
+
+      <div class="row-2">
+        <label>
+          Дата изготовления
+          <input class="control" id="buyMfgDate" type="date" />
+        </label>
+        <label>
+          Срок годности до *
+          <input class="control" id="buyExpDate" type="date" required />
+        </label>
+      </div>
+
+      <div class="box-panel">
+        <label class="check-row">
+          <input type="checkbox" id="buyHasOpenedShelf" />
+          <span>Уже вскрыто / есть срок после вскрытия</span>
+        </label>
+        <div id="buyOpenedWrap" style="display:none;flex-direction:column;gap:10px;">
+          <div class="row-2">
+            <label>
+              Дата вскрытия
+              <input class="control" id="buyOpenedDate" type="date" />
+            </label>
+            <div class="row-shelf">
+              <label>
+                Хранится после
+                <input class="control" id="buyShelfValue" type="number" min="1" step="1" placeholder="Напр. 30" />
+              </label>
+              <label>
+                Единица
+                <select class="control" id="buyShelfUnit">
+                  <option value="days">дней</option>
+                  <option value="months">месяцев</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="hint" id="buyCalcHint"></div>
+        </div>
+      </div>
+
+      <label>
+        Примечание
+        <textarea class="control" id="buyNote" rows="2"></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn" type="button" id="buyCancelBtn">Отмена</button>
+        <button class="btn success" type="submit">Перенести в аптечку</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'medic_app_v1';
+    const PRESET_PURPOSES = [
+      'голова', 'живот', 'от болезни', 'горло / простуда', 'температура',
+      'аллергия', 'сердце / давление', 'нервы / сон', 'глаза / уши',
+      'кожа / раны', 'обезболивающее', 'витамины', 'для питомцев'
+    ];
+
+    let state = {
+      section: 'cabinet',
+      items: loadItems(),
+      tempPhoto: ''
+    };
+
+    const listEl = document.getElementById('list');
+    const dialog = document.getElementById('medDialog');
+    const form = document.getElementById('medForm');
+    const sectionSelect = document.getElementById('sectionSelect');
+    const expDateInput = document.getElementById('expDateInput');
+    const expRequiredStar = document.getElementById('expRequiredStar');
+    const hasOpenedShelfCheckbox = document.getElementById('hasOpenedShelfCheckbox');
+    const openedFieldsWrap = document.getElementById('openedFieldsWrap');
+    const openedDateInput = document.getElementById('openedDateInput');
+    const openedShelfValueInput = document.getElementById('openedShelfValueInput');
+    const openedShelfUnitInput = document.getElementById('openedShelfUnitInput');
+    const openedCalcHint = document.getElementById('openedCalcHint');
+
+    const buyDialog = document.getElementById('buyDialog');
+    const buyForm = document.getElementById('buyForm');
+    const buyHasOpenedShelf = document.getElementById('buyHasOpenedShelf');
+    const buyOpenedWrap = document.getElementById('buyOpenedWrap');
+    const buyOpenedDate = document.getElementById('buyOpenedDate');
+    const buyShelfValue = document.getElementById('buyShelfValue');
+    const buyShelfUnit = document.getElementById('buyShelfUnit');
+    const buyCalcHint = document.getElementById('buyCalcHint');
+
+    const purposeSelect = document.getElementById('purposeSelect');
+    const customPurposeWrap = document.getElementById('customPurposeWrap');
+    const customPurposeInput = document.getElementById('customPurposeInput');
+    const photoInput = document.getElementById('photoInput');
+    const photoPreview = document.getElementById('photoPreview');
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function addShelfLife(dateStr, value, unit) {
+      const num = Number(value);
+      if (!dateStr || !num || num <= 0) return '';
+      const d = new Date(dateStr + 'T00:00:00');
+      if (Number.isNaN(d.getTime())) return '';
+      if (unit === 'months') {
+        d.setMonth(d.getMonth() + num);
+      } else {
+        d.setDate(d.getDate() + num);
+      }
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function diffDaysFromToday(dateStr) {
+      if (!dateStr) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      return Math.ceil((target - today) / 86400000);
+    }
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveItems() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+    }
+
+    function getExpiryStatus(item) {
+      if (item.section === 'buy') {
+        return { code: 'valid', label: 'К покупке', days: 999999, openedBadge: null };
+      }
+      const mainDays = item.expDate ? diffDaysFromToday(item.expDate) : null;
+      let openedExp = '';
+      let openedDays = null;
+
+      if (item.hasOpenedShelf && item.openedDate && item.openedShelfValue) {
+        openedExp = addShelfLife(item.openedDate, item.openedShelfValue, item.openedShelfUnit || 'days');
+        if (openedExp) openedDays = diffDaysFromToday(openedExp);
+      }
+
+      const candidates = [];
+      if (mainDays !== null) candidates.push({ source: 'main', days: mainDays, date: item.expDate });
+      if (openedDays !== null) candidates.push({ source: 'opened', days: openedDays, date: openedExp });
+
+      if (!candidates.length) {
+        return { code: 'valid', label: 'Без даты', days: 999999, openedExp: '', openedBadge: null };
+      }
+
+      const minCandidate = candidates.reduce((a, b) => (a.days < b.days ? a : b));
+      let code = 'valid';
+      let label = `Годен (${minCandidate.days} дн.)`;
+
+      if (minCandidate.days < 0) {
+        code = 'expired';
+        label = minCandidate.source === 'opened'
+          ? `Истёк после вскрытия (${Math.abs(minCandidate.days)} дн.)`
+          : `Просрочено (${Math.abs(minCandidate.days)} дн.)`;
+      } else if (minCandidate.days <= 30) {
+        code = 'soon';
+        label = minCandidate.source === 'opened'
+          ? `После вскрытия: ${minCandidate.days} дн.`
+          : `Осталось ${minCandidate.days} дн.`;
+      }
+
+      let openedBadge = null;
+      if (openedExp && openedDays !== null) {
+        if (openedDays < 0) openedBadge = { cls: 'status-expired', text: `Вскрыто: просрочено до ${openedExp}` };
+        else if (openedDays <= 14) openedBadge = { cls: 'status-soon', text: `Вскрыто: до ${openedExp}` };
+        else openedBadge = { cls: 'status-open', text: `Вскрыто: до ${openedExp}` };
+      }
+
+      return { code, label, days: minCandidate.days, openedExp, openedBadge };
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxSize = 600;
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function syncPurposeFilterOptions() {
+      const filterEl = document.getElementById('purposeFilter');
+      const current = filterEl.value;
+      const fromItems = state.items.map(i => i.purpose).filter(Boolean);
+      const all = [...new Set([...PRESET_PURPOSES, ...fromItems])];
+      filterEl.innerHTML = '<option value="all">Все назначения</option>' +
+        all.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+      filterEl.value = all.includes(current) ? current : 'all';
+    }
+
+    function updateOpenedHint(checkbox, dateEl, valEl, unitEl, hintEl) {
+      if (!checkbox.checked) {
+        hintEl.textContent = '';
+        return;
+      }
+      const d = dateEl.value;
+      const v = valEl.value;
+      const u = unitEl.value;
+      if (!d || !v) {
+        hintEl.textContent = 'Укажите дату вскрытия и срок хранения, чтобы рассчитать дату годности после открытия.';
+        return;
+      }
+      const exp = addShelfLife(d, v, u);
+      const unitLabel = u === 'months' ? 'мес.' : 'дн.';
+      hintEl.textContent = exp
+        ? `Срок после вскрытия (${v} ${unitLabel}): до ${exp}`
+        : '';
+    }
+
+    function syncExpRequired() {
+      const isBuy = sectionSelect.value === 'buy';
+      expDateInput.required = !isBuy;
+      expRequiredStar.style.display = isBuy ? 'none' : 'inline';
+    }
+
+    function render() {
+      syncPurposeFilterOptions();
+      document.getElementById('countCabinet').textContent = state.items.filter(i => i.section === 'cabinet').length;
+      document.getElementById('countBuy').textContent = state.items.filter(i => i.section === 'buy').length;
+      document.getElementById('countPets').textContent = state.items.filter(i => i.section === 'pets').length;
+
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const pFilter = document.getElementById('purposeFilter').value;
+      const eFilter = document.getElementById('expiryFilter').value;
+
+      const filtered = state.items
+        .filter(i => i.section === state.section)
+        .map(i => ({ ...i, status: getExpiryStatus(i) }))
+        .filter(i => {
+          if (q && !`${i.name} ${i.note} ${i.purpose}`.toLowerCase().includes(q)) return false;
+          if (pFilter !== 'all' && i.purpose !== pFilter) return false;
+          if (state.section !== 'buy' && eFilter !== 'all' && i.status.code !== eFilter) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          if (state.section === 'buy') return 0;
+          const aExp = a.status.code === 'expired' ? 0 : 1;
+          const bExp = b.status.code === 'expired' ? 0 : 1;
+          if (aExp !== bExp) return aExp - bExp;
+          return a.status.days - b.status.days;
+        });
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">Список пуст. Нажмите «+», чтобы добавить лекарство.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const badgeClass =
+          item.status.code === 'expired' ? 'status-expired' :
+          item.status.code === 'soon' ? 'status-soon' : 'status-ok';
+
+        const isBuy = item.section === 'buy';
+        const boughtBtn = isBuy
+          ? `<button class="btn success" onclick="openBuyModal('${item.id}')">Куплено</button>`
+          : '';
+
+        const moveBtns = [
+          { id: 'cabinet', label: 'В аптечку' },
+          { id: 'buy', label: 'К покупке' },
+          { id: 'pets', label: 'Животным' }
+        ].filter(x => x.id !== item.section && !(isBuy && x.id === 'cabinet'))
+         .map(x => `<button class="btn" onclick="moveItem('${item.id}', '${x.id}')">${x.label}</button>`)
+         .join('');
+
+        const shelfInfo = item.hasOpenedShelf
+          ? `<span>Вскрыто: <strong>${item.openedDate || '—'}</strong> (${item.openedShelfValue || '?'} ${item.openedShelfUnit === 'months' ? 'мес.' : 'дн.'})</span>`
+          : '';
+
+        const openedBadgeHtml = item.status.openedBadge
+          ? `<span class="status-badge ${item.status.openedBadge.cls}">${escapeHtml(item.status.openedBadge.text)}</span>`
+          : '';
+
+        return `
+          <article class="card ${isBuy ? '' : item.status.code}">
+            ${item.photo
+              ? `<img class="thumb" src="${item.photo}" alt="${escapeHtml(item.name)}" />`
+              : `<div class="thumb">Нет фото</div>`
+            }
+            <div>
+              <div class="card-title-row">
+                <h3 class="card-title">${escapeHtml(item.name)}</h3>
+                <div class="badges">
+                  <span class="status-badge ${badgeClass}">${escapeHtml(item.status.label)}</span>
+                  ${openedBadgeHtml}
+                </div>
+              </div>
+              <span class="tag">${escapeHtml(item.purpose || 'без назначения')}</span>
+              <div class="dates">
+                <span>Изг.: ${item.mfgDate || '—'}</span>
+                <span>Годен до: <strong>${item.expDate || '—'}</strong></span>
+                ${shelfInfo}
+              </div>
+              ${item.note ? `<div class="note">${escapeHtml(item.note)}</div>` : ''}
+              <div class="actions">
+                ${boughtBtn}
+                <button class="btn" onclick="openEdit('${item.id}')">Изменить</button>
+                ${moveBtns}
+                <button class="btn danger" onclick="deleteItem('${item.id}')">Удалить</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openAdd() {
+      const titles = { cabinet: 'Добавить в аптечку', buy: 'Добавить к покупке', pets: 'Добавить для животных' };
+      document.getElementById('dialogTitle').textContent = titles[state.section];
+      document.getElementById('editId').value = '';
+      form.reset();
+      sectionSelect.value = state.section;
+      syncExpRequired();
+      hasOpenedShelfCheckbox.checked = false;
+      openedFieldsWrap.style.display = 'none';
+      openedCalcHint.textContent = '';
+      state.tempPhoto = '';
+      photoPreview.style.display = 'none';
+      customPurposeWrap.style.display = 'none';
+      dialog.showModal();
+    }
+
+    window.openEdit = function(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('dialogTitle').textContent = 'Редактировать лекарство';
+      document.getElementById('editId').value = item.id;
+      sectionSelect.value = item.section;
+      syncExpRequired();
+      document.getElementById('nameInput').value = item.name || '';
+      document.getElementById('mfgDateInput').value = item.mfgDate || '';
+      expDateInput.value = item.expDate || '';
+      document.getElementById('noteInput').value = item.note || '';
+
+      hasOpenedShelfCheckbox.checked = Boolean(item.hasOpenedShelf);
+      openedFieldsWrap.style.display = item.hasOpenedShelf ? 'flex' : 'none';
+      openedDateInput.value = item.openedDate || '';
+      openedShelfValueInput.value = item.openedShelfValue || '';
+      openedShelfUnitInput.value = item.openedShelfUnit || 'days';
+      updateOpenedHint(hasOpenedShelfCheckbox, openedDateInput, openedShelfValueInput, openedShelfUnitInput, openedCalcHint);
+
+      if (PRESET_PURPOSES.includes(item.purpose)) {
+        purposeSelect.value = item.purpose;
+        customPurposeWrap.style.display = 'none';
+        customPurposeInput.value = '';
+      } else {
+        purposeSelect.value = '__custom__';
+        customPurposeWrap.style.display = 'flex';
+        customPurposeInput.value = item.purpose || '';
+      }
+
+      state.tempPhoto = item.photo || '';
+      if (state.tempPhoto) {
+        photoPreview.src = state.tempPhoto;
+        photoPreview.style.display = 'block';
+      } else {
+        photoPreview.style.display = 'none';
+      }
+      dialog.showModal();
+    };
+
+    window.openBuyModal = function(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('buyItemId').value = item.id;
+      document.getElementById('buyItemName').textContent = item.name;
+      document.getElementById('buyTargetSection').value = item.purpose === 'для питомцев' ? 'pets' : 'cabinet';
+      document.getElementById('buyMfgDate').value = item.mfgDate || '';
+      document.getElementById('buyExpDate').value = item.expDate || '';
+      document.getElementById('buyNote').value = item.note || '';
+
+      buyHasOpenedShelf.checked = Boolean(item.hasOpenedShelf);
+      buyOpenedWrap.style.display = item.hasOpenedShelf ? 'flex' : 'none';
+      buyOpenedDate.value = item.openedDate || todayISO();
+      buyShelfValue.value = item.openedShelfValue || '';
+      buyShelfUnit.value = item.openedShelfUnit || 'days';
+      updateOpenedHint(buyHasOpenedShelf, buyOpenedDate, buyShelfValue, buyShelfUnit, buyCalcHint);
+
+      buyDialog.showModal();
+    };
+
+    buyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('buyItemId').value;
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+
+      const targetSection = document.getElementById('buyTargetSection').value;
+      item.section = targetSection;
+      item.mfgDate = document.getElementById('buyMfgDate').value;
+      item.expDate = document.getElementById('buyExpDate').value;
+      item.note = document.getElementById('buyNote').value.trim();
+
+      item.hasOpenedShelf = buyHasOpenedShelf.checked;
+      if (item.hasOpenedShelf) {
+        item.openedDate = buyOpenedDate.value || todayISO();
+        item.openedShelfValue = buyShelfValue.value ? Number(buyShelfValue.value) : '';
+        item.openedShelfUnit = buyShelfUnit.value;
+      } else {
+        item.openedDate = '';
+        item.openedShelfValue = '';
+        item.openedShelfUnit = 'days';
+      }
+
+      saveItems();
+      buyDialog.close();
+      state.section = targetSection;
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.section === targetSection));
+      render();
+    });
+
+    window.moveItem = function(id, targetSection) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.section = targetSection;
+      saveItems();
+      render();
+    };
+
+    window.deleteItem = function(id) {
+      if (!confirm('Удалить лекарство из списка?')) return;
+      state.items = state.items.filter(i => i.id !== id);
+      saveItems();
+      render();
+    };
+
+    sectionSelect.addEventListener('change', syncExpRequired);
+
+    hasOpenedShelfCheckbox.addEventListener('change', () => {
+      openedFieldsWrap.style.display = hasOpenedShelfCheckbox.checked ? 'flex' : 'none';
+      if (hasOpenedShelfCheckbox.checked && !openedDateInput.value) {
+        openedDateInput.value = todayISO();
+      }
+      updateOpenedHint(hasOpenedShelfCheckbox, openedDateInput, openedShelfValueInput, openedShelfUnitInput, openedCalcHint);
+    });
+    [openedDateInput, openedShelfValueInput, openedShelfUnitInput].forEach(el => {
+      el.addEventListener('input', () => updateOpenedHint(hasOpenedShelfCheckbox, openedDateInput, openedShelfValueInput, openedShelfUnitInput, openedCalcHint));
+      el.addEventListener('change', () => updateOpenedHint(hasOpenedShelfCheckbox, openedDateInput, openedShelfValueInput, openedShelfUnitInput, openedCalcHint));
+    });
+
+    buyHasOpenedShelf.addEventListener('change', () => {
+      buyOpenedWrap.style.display = buyHasOpenedShelf.checked ? 'flex' : 'none';
+      if (buyHasOpenedShelf.checked && !buyOpenedDate.value) {
+        buyOpenedDate.value = todayISO();
+      }
+      updateOpenedHint(buyHasOpenedShelf, buyOpenedDate, buyShelfValue, buyShelfUnit, buyCalcHint);
+    });
+    [buyOpenedDate, buyShelfValue, buyShelfUnit].forEach(el => {
+      el.addEventListener('input', () => updateOpenedHint(buyHasOpenedShelf, buyOpenedDate, buyShelfValue, buyShelfUnit, buyCalcHint));
+      el.addEventListener('change', () => updateOpenedHint(buyHasOpenedShelf, buyOpenedDate, buyShelfValue, buyShelfUnit, buyCalcHint));
+    });
+
+    purposeSelect.addEventListener('change', () => {
+      const isCustom = purposeSelect.value === '__custom__';
+      customPurposeWrap.style.display = isCustom ? 'flex' : 'none';
+      customPurposeInput.required = isCustom;
+    });
+
+    photoInput.addEventListener('change', async () => {
+      const file = photoInput.files?.[0];
+      if (!file) return;
+      state.tempPhoto = await compressImage(file);
+      photoPreview.src = state.tempPhoto;
+      photoPreview.style.display = 'block';
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const purpose = purposeSelect.value === '__custom__'
+        ? customPurposeInput.value.trim()
+        : purposeSelect.value;
+
+      const hasOpened = hasOpenedShelfCheckbox.checked;
+
+      const payload = {
+        id: editId || crypto.randomUUID(),
+        section: sectionSelect.value,
+        name: document.getElementById('nameInput').value.trim(),
+        photo: state.tempPhoto,
+        mfgDate: document.getElementById('mfgDateInput').value,
+        expDate: expDateInput.value,
+        hasOpenedShelf: hasOpened,
+        openedDate: hasOpened ? openedDateInput.value : '',
+        openedShelfValue: hasOpened && openedShelfValueInput.value ? Number(openedShelfValueInput.value) : '',
+        openedShelfUnit: hasOpened ? openedShelfUnitInput.value : 'days',
+        purpose,
+        note: document.getElementById('noteInput').value.trim()
+      };
+
+      if (editId) {
+        state.items = state.items.map(i => i.id === editId ? payload : i);
+      } else {
+        state.items.unshift(payload);
+      }
+
+      saveItems();
+      dialog.close();
+      render();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.items, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `medic-backup-${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const importFileInput = document.getElementById('importFileInput');
+    document.getElementById('importBtn').addEventListener('click', () => importFileInput.click());
+    importFileInput.addEventListener('change', async () => {
+      const file = importFileInput.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed)) throw new Error('Invalid format');
+        state.items = parsed;
+        saveItems();
+        render();
+      } catch {
+        alert('Не удалось импортировать файл резервной копии.');
+      }
+      importFileInput.value = '';
+    });
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.section = tab.dataset.section;
+        render();
+      });
+    });
+
+    document.getElementById('addBtn').addEventListener('click', openAdd);
+    document.getElementById('cancelBtn').addEventListener('click', () => dialog.close());
+    document.getElementById('buyCancelBtn').addEventListener('click', () => buyDialog.close());
+    document.getElementById('searchInput').addEventListener('input', render);
+    document.getElementById('purposeFilter').addEventListener('change', render);
+    document.getElementById('expiryFilter').addEventListener('change', render);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
