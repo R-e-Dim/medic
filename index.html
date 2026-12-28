@@ -237,7 +237,11 @@
     }
     dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
     .form-grid { display: flex; flex-direction: column; gap: 12px; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+    .row-2 > label { min-width: 0; justify-content: flex-start; }
+    .date-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 20px; }
+    .mini-check { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--accent); cursor: pointer; white-space: nowrap; }
+    .mini-check input { width: 14px; height: 14px; accent-color: var(--accent); margin: 0; }
     .row-shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
     .box-panel {
       background: var(--surface-2);
@@ -336,11 +340,17 @@
 
       <div class="row-2">
         <label>
-          Дата изготовления
+          <span class="date-head">
+            <span>Дата изготовления</span>
+            <span class="mini-check"><input type="checkbox" id="mfgMonthOnly" /> ММ.ГГ</span>
+          </span>
           <input class="control" id="mfgDateInput" type="date" />
         </label>
         <label>
-          Срок годности до <span id="expRequiredStar">*</span>
+          <span class="date-head">
+            <span>Срок годности до <span id="expRequiredStar">*</span></span>
+            <span class="mini-check"><input type="checkbox" id="expMonthOnly" /> ММ.ГГ</span>
+          </span>
           <input class="control" id="expDateInput" type="date" />
         </label>
       </div>
@@ -376,7 +386,8 @@
 
       <label>
         Краткое назначение *
-        <select class="control" id="purposeSelect">
+        <select class="control" id="purposeSelect" required>
+          <option value="" selected disabled>Выберите назначение...</option>
           <option value="голова">голова</option>
           <option value="живот">живот</option>
           <option value="от болезни">от болезни</option>
@@ -428,11 +439,17 @@
 
       <div class="row-2">
         <label>
-          Дата изготовления
+          <span class="date-head">
+            <span>Дата изготовления</span>
+            <span class="mini-check"><input type="checkbox" id="buyMfgMonthOnly" /> ММ.ГГ</span>
+          </span>
           <input class="control" id="buyMfgDate" type="date" />
         </label>
         <label>
-          Срок годности до *
+          <span class="date-head">
+            <span>Срок годности до *</span>
+            <span class="mini-check"><input type="checkbox" id="buyExpMonthOnly" /> ММ.ГГ</span>
+          </span>
           <input class="control" id="buyExpDate" type="date" required />
         </label>
       </div>
@@ -515,6 +532,31 @@
     const buyCalcHint = document.getElementById('buyCalcHint');
 
     const purposeSelect = document.getElementById('purposeSelect');
+
+    const mfgMonthOnly = document.getElementById('mfgMonthOnly');
+    const expMonthOnly = document.getElementById('expMonthOnly');
+    const mfgDateInput = document.getElementById('mfgDateInput');
+    const buyMfgMonthOnly = document.getElementById('buyMfgMonthOnly');
+    const buyExpMonthOnly = document.getElementById('buyExpMonthOnly');
+    const buyMfgDate = document.getElementById('buyMfgDate');
+    const buyExpDate = document.getElementById('buyExpDate');
+
+    function toggleMonthInput(checkbox, inputEl) {
+      const prev = inputEl.value;
+      if (checkbox.checked) {
+        inputEl.type = 'month';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(prev)) inputEl.value = prev.slice(0, 7);
+      } else {
+        inputEl.type = 'date';
+        if (/^\d{4}-\d{2}$/.test(prev)) inputEl.value = prev + '-01';
+      }
+    }
+
+    mfgMonthOnly.addEventListener('change', () => toggleMonthInput(mfgMonthOnly, mfgDateInput));
+    expMonthOnly.addEventListener('change', () => toggleMonthInput(expMonthOnly, expDateInput));
+    buyMfgMonthOnly.addEventListener('change', () => toggleMonthInput(buyMfgMonthOnly, buyMfgDate));
+    buyExpMonthOnly.addEventListener('change', () => toggleMonthInput(buyExpMonthOnly, buyExpDate));
+
     const customPurposeWrap = document.getElementById('customPurposeWrap');
     const customPurposeInput = document.getElementById('customPurposeInput');
     const photoInput = document.getElementById('photoInput');
@@ -544,11 +586,41 @@
       return `${y}-${m}-${day}`;
     }
 
-    function diffDaysFromToday(dateStr) {
-      if (!dateStr) return null;
+    function normalizeDateForCalc(dateStr, isMonthOnly = false) {
+      if (!dateStr) return '';
+      if (/^\d{4}-\d{2}$/.test(dateStr)) {
+        const [y, m] = dateStr.split('-').map(Number);
+        // End of month for expiry calculation
+        const lastDay = new Date(y, m, 0).getDate();
+        return `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      }
+      if (isMonthOnly && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const [y, m] = dateStr.split('-').map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        return `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      }
+      return dateStr;
+    }
+
+    function formatDateLabel(dateStr, isMonthOnly = false) {
+      if (!dateStr) return '—';
+      if (/^\d{4}-\d{2}$/.test(dateStr)) {
+        const [y, m] = dateStr.split('-');
+        return `${m}.${y}`;
+      }
+      if (isMonthOnly && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const [y, m] = dateStr.split('-');
+        return `${m}.${y}`;
+      }
+      return dateStr;
+    }
+
+    function diffDaysFromToday(dateStr, isMonthOnly = false) {
+      const normalized = normalizeDateForCalc(dateStr, isMonthOnly);
+      if (!normalized) return null;
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const target = new Date(dateStr + 'T00:00:00');
+      const target = new Date(normalized + 'T00:00:00');
       return Math.ceil((target - today) / 86400000);
     }
 
@@ -569,7 +641,7 @@
       if (item.section === 'buy') {
         return { code: 'valid', label: 'К покупке', days: 999999, openedBadge: null };
       }
-      const mainDays = item.expDate ? diffDaysFromToday(item.expDate) : null;
+      const mainDays = item.expDate ? diffDaysFromToday(item.expDate, Boolean(item.expMonthOnly)) : null;
       let openedExp = '';
       let openedDays = null;
 
@@ -719,13 +791,7 @@
           ? `<button class="btn success" onclick="openBuyModal('${item.id}')">Куплено</button>`
           : '';
 
-        const moveBtns = [
-          { id: 'cabinet', label: 'В аптечку' },
-          { id: 'buy', label: 'К покупке' },
-          { id: 'pets', label: 'Животным' }
-        ].filter(x => x.id !== item.section && !(isBuy && x.id === 'cabinet'))
-         .map(x => `<button class="btn" onclick="moveItem('${item.id}', '${x.id}')">${x.label}</button>`)
-         .join('');
+        const moveBtns = '';
 
         const shelfInfo = item.hasOpenedShelf
           ? `<span>Вскрыто: <strong>${item.openedDate || '—'}</strong> (${item.openedShelfValue || '?'} ${item.openedShelfUnit === 'months' ? 'мес.' : 'дн.'})</span>`
@@ -751,8 +817,8 @@
               </div>
               <span class="tag">${escapeHtml(item.purpose || 'без назначения')}</span>
               <div class="dates">
-                <span>Изг.: ${item.mfgDate || '—'}</span>
-                <span>Годен до: <strong>${item.expDate || '—'}</strong></span>
+                <span>Изг.: ${formatDateLabel(item.mfgDate, item.mfgMonthOnly)}</span>
+                <span>Годен до: <strong>${formatDateLabel(item.expDate, item.expMonthOnly)}</strong></span>
                 ${shelfInfo}
               </div>
               ${item.note ? `<div class="note">${escapeHtml(item.note)}</div>` : ''}
@@ -774,6 +840,11 @@
       document.getElementById('editId').value = '';
       form.reset();
       sectionSelect.value = state.section;
+      mfgMonthOnly.checked = false;
+      expMonthOnly.checked = false;
+      mfgDateInput.type = 'date';
+      expDateInput.type = 'date';
+      purposeSelect.value = '';
       syncExpRequired();
       hasOpenedShelfCheckbox.checked = false;
       openedFieldsWrap.style.display = 'none';
@@ -792,8 +863,12 @@
       sectionSelect.value = item.section;
       syncExpRequired();
       document.getElementById('nameInput').value = item.name || '';
-      document.getElementById('mfgDateInput').value = item.mfgDate || '';
-      expDateInput.value = item.expDate || '';
+      mfgMonthOnly.checked = Boolean(item.mfgMonthOnly) || /^\d{4}-\d{2}$/.test(item.mfgDate || '');
+      expMonthOnly.checked = Boolean(item.expMonthOnly) || /^\d{4}-\d{2}$/.test(item.expDate || '');
+      mfgDateInput.type = mfgMonthOnly.checked ? 'month' : 'date';
+      expDateInput.type = expMonthOnly.checked ? 'month' : 'date';
+      mfgDateInput.value = mfgMonthOnly.checked && /^\d{4}-\d{2}-\d{2}$/.test(item.mfgDate || '') ? item.mfgDate.slice(0, 7) : (item.mfgDate || '');
+      expDateInput.value = expMonthOnly.checked && /^\d{4}-\d{2}-\d{2}$/.test(item.expDate || '') ? item.expDate.slice(0, 7) : (item.expDate || '');
       document.getElementById('noteInput').value = item.note || '';
 
       hasOpenedShelfCheckbox.checked = Boolean(item.hasOpenedShelf);
@@ -829,8 +904,12 @@
       document.getElementById('buyItemId').value = item.id;
       document.getElementById('buyItemName').textContent = item.name;
       document.getElementById('buyTargetSection').value = item.purpose === 'для питомцев' ? 'pets' : 'cabinet';
-      document.getElementById('buyMfgDate').value = item.mfgDate || '';
-      document.getElementById('buyExpDate').value = item.expDate || '';
+      buyMfgMonthOnly.checked = Boolean(item.mfgMonthOnly) || /^\d{4}-\d{2}$/.test(item.mfgDate || '');
+      buyExpMonthOnly.checked = Boolean(item.expMonthOnly) || /^\d{4}-\d{2}$/.test(item.expDate || '');
+      buyMfgDate.type = buyMfgMonthOnly.checked ? 'month' : 'date';
+      buyExpDate.type = buyExpMonthOnly.checked ? 'month' : 'date';
+      buyMfgDate.value = buyMfgMonthOnly.checked && /^\d{4}-\d{2}-\d{2}$/.test(item.mfgDate || '') ? item.mfgDate.slice(0, 7) : (item.mfgDate || '');
+      buyExpDate.value = buyExpMonthOnly.checked && /^\d{4}-\d{2}-\d{2}$/.test(item.expDate || '') ? item.expDate.slice(0, 7) : (item.expDate || '');
       document.getElementById('buyNote').value = item.note || '';
 
       buyHasOpenedShelf.checked = Boolean(item.hasOpenedShelf);
@@ -851,8 +930,10 @@
 
       const targetSection = document.getElementById('buyTargetSection').value;
       item.section = targetSection;
-      item.mfgDate = document.getElementById('buyMfgDate').value;
-      item.expDate = document.getElementById('buyExpDate').value;
+      item.mfgDate = buyMfgDate.value;
+      item.mfgMonthOnly = buyMfgMonthOnly.checked;
+      item.expDate = buyExpDate.value;
+      item.expMonthOnly = buyExpMonthOnly.checked;
       item.note = document.getElementById('buyNote').value.trim();
 
       item.hasOpenedShelf = buyHasOpenedShelf.checked;
@@ -942,8 +1023,10 @@
         section: sectionSelect.value,
         name: document.getElementById('nameInput').value.trim(),
         photo: state.tempPhoto,
-        mfgDate: document.getElementById('mfgDateInput').value,
+        mfgDate: mfgDateInput.value,
+        mfgMonthOnly: mfgMonthOnly.checked,
         expDate: expDateInput.value,
+        expMonthOnly: expMonthOnly.checked,
         hasOpenedShelf: hasOpened,
         openedDate: hasOpened ? openedDateInput.value : '',
         openedShelfValue: hasOpened && openedShelfValueInput.value ? Number(openedShelfValueInput.value) : '',
